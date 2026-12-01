@@ -26,6 +26,9 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
+        // Email Service
+        services.AddScoped<IEmailService, SmtpEmailService>();
+
         return services;
     }
 }
