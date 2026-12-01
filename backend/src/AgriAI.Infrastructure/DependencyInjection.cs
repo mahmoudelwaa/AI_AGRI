@@ -1,4 +1,8 @@
+using AgriAI.Application.Interfaces;
+using AgriAI.Domain.Entities;
 using AgriAI.Infrastructure.Persistence;
+using AgriAI.Infrastructure.Services;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +19,15 @@ public static class DependencyInjection
                                ?? throw new InvalidOperationException(
                                    "Connection string 'Default' (or 'DefaultConnection') was not found.");
 
-        services.AddDbContext<AppDbContext>(opt => opt.UseNpgsql(connectionString));
+        services.AddDbContext<AppDbContext>(
+            opt => opt.UseNpgsql(connectionString));
+
+        // Authentication Services
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+
+        // Email Service
+        services.AddScoped<IEmailService, SmtpEmailService>();
 
         return services;
     }

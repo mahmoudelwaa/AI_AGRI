@@ -18,5 +18,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.AvatarUrl).HasMaxLength(500);
         builder.Property(u => u.Governorate).HasMaxLength(100);
         builder.Property(u => u.IsVerified).HasDefaultValue(false);
+        builder.Property(u => u.PasswordResetTokenHash)
+    .HasMaxLength(64);
     }
 }
