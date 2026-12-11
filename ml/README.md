@@ -2,13 +2,19 @@
 
 Image classification of crop leaf diseases for tomato, wheat and rice.
 
+## Current status
+
+Tomato model v1 is done and exported: `models/onnx/efficientnet_b0_tomato.onnx` (EfficientNet-B0, 10 classes, 16.07 MB, single file, opset 17, dynamic batch, 224x224 RGB, raw logits). Class order is in `models/labels.json`. ONNX Runtime output matches PyTorch (max difference 4.4e-5, same predictions).
+
+Next: test v1 on real field photos, then train v2 (stronger field augmentation, field data), then wheat and rice.
+
 ## Folder structure
 
 ```
 ml/
 ├── configs/        # one config per experiment (model, image size, lr, epochs, seed)
 ├── data/           # raw, interim, processed, field_test (images are not in git, see data/README.md)
-├── notebooks/      # exploration: EDA, quick experiments
+├── notebooks/      # compare.ipynb (phase 1) and tomato_v1_efficientnet_b0.ipynb (v1 training, 10-seed comparison, ONNX export)
 ├── src/
 │   ├── data/       # loading, cleaning, splitting, augmentation
 │   ├── models/     # model definitions (MobileNetV3, EfficientNetB0, ConvNeXt-Tiny)
@@ -20,7 +26,8 @@ ml/
 │   ├── checkpoints/ # training weights (not in git)
 │   └── onnx/        # exported models handed to the backend
 ├── experiments/results/ # metrics tables per run, comparison results
-├── reports/figures/     # confusion matrices, Grad-CAM, charts for the documentation
+├── reports/             # comparison.csv, p5_summary.csv
+│   └── figures/         # confusion matrices, Grad-CAM, charts for the documentation
 └── tests/
 ```
 
@@ -57,9 +64,36 @@ Notes:
 - PlantVillage images are lab photos on plain backgrounds and the split is random, so these numbers are optimistic. The real-field test set is the number that matters.
 - Size column is the PyTorch checkpoint size from the notebook; the ResNet50 ONNX is 94.0 MB (above the 50 MB limit, so it goes to GitHub Releases if needed).
 
-## Phase 2: choose one
+## Phase 1b: EfficientNet-B0 baseline vs P5 preprocessing (10 seeds each)
 
-Pick on the balance of accuracy and speed, not accuracy alone. If the difference is under 1%, take the lighter model. Train it on wheat and rice.
+EfficientNet-B0 was trained 10 times with the plain baseline and 10 times with the P5 variant (CLAHE preprocessing). Test set: 1,815 images. Numbers are mean +- std over 10 seeds. Files: [`reports/comparison.csv`](reports/comparison.csv), [`reports/p5_summary.csv`](reports/p5_summary.csv).
+
+| Metric | Baseline | P5 |
+|--------|----------|----|
+| Accuracy | 0.9967 +- 0.0011 | 0.9965 +- 0.0016 |
+| Macro F1 | 0.9958 +- 0.0017 | 0.9959 +- 0.0019 |
+
+The two are statistically identical, so P5 gives no gain and is dropped.
+
+## v1 (current model)
+
+EfficientNet-B0, baseline training (no CLAHE), seed 0, trained once more as a single final model and exported to ONNX. It is the reference for everything after it. PlantVillage is lab data, so v1 is not expected to hold this accuracy on field photos.
+
+## Phase 2: next steps
+
+1. Test v1 on a held-out set of real field images (PlantDoc). Used for testing only, never for training.
+2. Train v2 with strong field augmentation, field data and optionally CBAM, and compare it to v1 on the field set.
+3. Temperature scaling and an abstain option for low-confidence predictions.
+4. Update this README and `docs/MODEL_SPEC.md` with the final model.
+5. Take the chosen model to wheat and rice. If two models differ by under 1%, take the lighter one.
+
+
+## Known limitations of v1 (to be addressed in v2)
+
+- Trained only on PlantVillage (lab photos, plain backgrounds). Accuracy on real field photos is not measured yet and is expected to be lower.
+- No real field photos in training or testing so far. A held-out field set (PlantDoc) will be used for testing only.
+- Confidence is not calibrated and the model always predicts one of the 10 classes, even for a non-leaf or unclear photo. Temperature scaling and an abstain option are planned.
+- Tomato only. Wheat and rice are not trained yet.
 
 ## Rules
 
