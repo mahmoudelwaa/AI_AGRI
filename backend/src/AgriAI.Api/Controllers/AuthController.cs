@@ -21,14 +21,49 @@ public class AuthController : ControllerBase
     // GET: api/auth/me
     [Authorize]
     [HttpGet("me")]
-    public IActionResult Me()
+    public async Task<IActionResult> Me()
     {
-        return Ok(new
+        if (!TryGetCurrentUserId(out var userId))
         {
-            UserId = User.FindFirstValue(ClaimTypes.NameIdentifier),
-            FullName = User.FindFirstValue(ClaimTypes.Name),
-            Email = User.FindFirstValue(ClaimTypes.Email)
-        });
+            return Unauthorized();
+        }
+
+        try
+        {
+            var profile = await _authService.GetProfileAsync(userId);
+            return Ok(profile);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    // PUT: api/auth/me
+    [Authorize]
+    [HttpPut("me")]
+    public async Task<IActionResult> UpdateMe(UpdateProfileRequest request)
+    {
+        if (!TryGetCurrentUserId(out var userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var profile = await _authService.UpdateProfileAsync(userId, request);
+            return Ok(profile);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    private bool TryGetCurrentUserId(out int userId)
+    {
+        var rawUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(rawUserId, out userId);
     }
 
     // POST: api/auth/forgot-password

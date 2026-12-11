@@ -11,4 +11,8 @@ public interface IAuthService
     Task ForgotPasswordAsync(ForgotPasswordRequest request);
 
     Task ResetPasswordAsync(ResetPasswordRequest request);
+
+    Task<UserProfileResponse> GetProfileAsync(int userId);
+
+    Task<UserProfileResponse> UpdateProfileAsync(int userId, UpdateProfileRequest request);
 }

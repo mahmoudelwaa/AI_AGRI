@@ -1,6 +1,7 @@
 using AgriAI.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using System.Threading.RateLimiting;
@@ -77,6 +78,19 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+var configuredUploadsPath = app.Configuration["Storage:UploadsPath"] ?? "uploads";
+var uploadsRoot = Path.GetFullPath(
+    Path.IsPathRooted(configuredUploadsPath)
+        ? configuredUploadsPath
+        : Path.Combine(app.Environment.ContentRootPath, configuredUploadsPath));
+Directory.CreateDirectory(uploadsRoot);
+
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(uploadsRoot),
+    RequestPath = "/uploads"
+});
 
 app.UseRouting();
 
