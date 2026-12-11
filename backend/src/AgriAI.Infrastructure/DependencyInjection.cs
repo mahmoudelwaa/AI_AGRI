@@ -1,7 +1,9 @@
 using AgriAI.Application.Interfaces;
 using AgriAI.Domain.Entities;
+using AgriAI.Infrastructure.MachineLearning;
 using AgriAI.Infrastructure.Persistence;
 using AgriAI.Infrastructure.Services;
+using AgriAI.Infrastructure.Storage;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -28,6 +30,13 @@ public static class DependencyInjection
 
         // Email Service
         services.AddScoped<IEmailService, SmtpEmailService>();
+
+        // Storage & Machine Learning Services
+        services.AddScoped<IImageStorageService, LocalImageStorageService>();
+        services.AddScoped<IImageClassifier, TemporaryMockImageClassifier>();
+
+        // Diagnosis Service
+        services.AddScoped<IDiagnosisService, DiagnosisService>();
 
         return services;
     }

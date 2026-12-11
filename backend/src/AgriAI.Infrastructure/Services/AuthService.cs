@@ -167,6 +167,58 @@ public class AuthService : IAuthService
         await _context.SaveChangesAsync();
     }
 
+    // GET PROFILE
+    public async Task<UserProfileResponse> GetProfileAsync(int userId)
+    {
+        var user = await _context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user == null)
+            throw new KeyNotFoundException("User not found.");
+
+        return MapToProfileResponse(user);
+    }
+
+    // UPDATE PROFILE
+    public async Task<UserProfileResponse> UpdateProfileAsync(
+        int userId,
+        UpdateProfileRequest request)
+    {
+        var user = await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == userId);
+
+        if (user == null)
+            throw new KeyNotFoundException("User not found.");
+
+        user.FullName = request.FullName.Trim();
+        user.Phone = string.IsNullOrWhiteSpace(request.Phone)
+            ? null
+            : request.Phone.Trim();
+        user.Governorate = string.IsNullOrWhiteSpace(request.Governorate)
+            ? null
+            : request.Governorate.Trim();
+
+        await _context.SaveChangesAsync();
+
+        return MapToProfileResponse(user);
+    }
+
+    private static UserProfileResponse MapToProfileResponse(User user)
+    {
+        return new UserProfileResponse
+        {
+            UserId = user.Id,
+            FullName = user.FullName,
+            Email = user.Email,
+            Phone = user.Phone,
+            Governorate = user.Governorate,
+            AvatarUrl = user.AvatarUrl,
+            IsVerified = user.IsVerified,
+            CreatedAt = user.CreatedAt
+        };
+    }
+
     // GENERATE RESET TOKEN
     private static string GenerateResetToken()
     {
