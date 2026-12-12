@@ -5,9 +5,10 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
-        android:label="agri_ai"
+        android:label="Agri_AI"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
