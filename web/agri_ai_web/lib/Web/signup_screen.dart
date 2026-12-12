@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'user_store.dart';
-
+import 'package:dio/dio.dart';
 const Color _green = Color(0xFF064E36);
 const Color _agri = Color(0xFF087B55);
 const Color _mint = Color(0xFFEAF6F0);
@@ -67,26 +67,37 @@ class _SignupScreenState extends State<SignupScreen> {
     if (hasError) return;
 
     setState(() => _loading = true);
-    final ok = await UserStore.register(
-      name: name,
-      email: email,
-      phone: phone,
-      password: pass,
-    );
+    String? error;
+    try {
+      await Dio().post(
+        'http://localhost:5053/api/auth/register',
+        data: {
+          'fullName': name,
+          'email': email,
+          'password': pass,
+          if (phone.isNotEmpty) 'phone': phone,
+        },
+      );
+    } on DioException catch (e) {
+      final msg = e.response?.data.toString() ?? '';
+      error = msg.toLowerCase().contains('registered') ? null : 'مش قادر أوصل للسيرفر';
+
+
+    }
     if (!mounted) return;
     setState(() => _loading = false);
+    if (error != null) {
 
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('هذا البريد مسجل بالفعل')),
-      );
       return;
     }
+
+
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('تم إنشاء حسابك بنجاح! سجّل دخولك الآن')),
     );
     Navigator.pop(context);
+    await Future.delayed(const Duration(seconds: 2));
   }
 
   @override

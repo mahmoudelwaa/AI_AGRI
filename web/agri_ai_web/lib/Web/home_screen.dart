@@ -1,36 +1,90 @@
-
 import 'package:flutter/material.dart';
 import 'scan_screen.dart';
 import 'history_screen.dart';
 import 'profile_screen.dart';
 import 'guidelines_screen.dart';
+import 'package:dio/dio.dart';
+import 'crop_diseases_screen.dart';
 class AppColors {
-static const forest = Color(0xFF064E36);
-static const forestDark = Color(0xFF043826);
-static const agriGreen = Color(0xFF087B55);
-static const mintBg = Color(0xFFEAF6F0);
-static const mintLight = Color(0xFFF3FAF6);
-static const darkText = Color(0xFF18241D);
-static const subText = Color(0xFF5A6E63);
-static const pageBg = Color(0xFFF7FAF8);
+  static const forest = Color(0xFF064E36);
+  static const forestDark = Color(0xFF043826);
+  static const agriGreen = Color(0xFF087B55);
+  static const mintBg = Color(0xFFEAF6F0);
+  static const mintLight = Color(0xFFF3FAF6);
+  static const darkText = Color(0xFF18241D);
+  static const subText = Color(0xFF5A6E63);
+  static const pageBg = Color(0xFFF7FAF8);
 }
 
 class HomeScreen extends StatefulWidget {
-const HomeScreen({super.key});
+  const HomeScreen({super.key});
 
-@override
-State<HomeScreen> createState() => _HomeScreenState();
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
 int _selected = 0;
 int _navIndex = 0;
+@override
+void initState() {
+super.initState();
+_loadCrops();
+}
+
+Future<void> _loadCrops() async {
+try {
+final res = await Dio().get('http://localhost:5053/api/Crops');
+final images = {
+'wheat': 'assets/wheat.jpeg',
+'rice': 'assets/rice.jpg',
+'tomato': 'assets/tomato.jpeg',
+};
+final list = <Map<String, String>>[];
+for (final c in res.data) {
+final en = c['nameEn'].toString();
+final img = images[en.toLowerCase()];
+if (img == null) continue;
+list.add({'id': c['id'].toString(), 'ar': c['nameAr'].toString(), 'en': en, 'img': img});
+}
+if (list.isNotEmpty && mounted) {
+setState(() {
+final selectedName = _crops[_selected]['en']?.toLowerCase();
+final selectedIndex = list.indexWhere(
+(crop) => crop['en']?.toLowerCase() == selectedName,
+);
+_crops.clear();
+_crops.addAll(list);
+_selected = selectedIndex < 0 ? 0 : selectedIndex;
+});
+}
+} catch (e) {
+debugPrint('crops error: $e');
+}
+}
 
 final List<Map<String, String>> _crops = [
 {'ar': 'القمح', 'en': 'Wheat', 'img': 'assets/wheat.jpeg'},
 {'ar': 'الأرز', 'en': 'Rice', 'img': 'assets/rice.jpg'},
 {'ar': 'الطماطم', 'en': 'Tomato', 'img': 'assets/tomato.jpeg'},
 ];
+
+void _openSelectedCropDiseases() {
+final crop = _crops[_selected];
+final id = int.tryParse(crop['id'] ?? '');
+if (id == null) {
+ScaffoldMessenger.of(context).showSnackBar(
+const SnackBar(content: Text('بيانات المحصول لسه مش متاحة. اتأكد إن السيرفر شغال')),
+);
+return;
+}
+Navigator.push<void>(
+context,
+MaterialPageRoute<void>(
+builder: (_) => CropDiseasesScreen(cropId: id, cropName: crop['ar']!),
+),
+);
+}
 
 void _openScan() {
 Navigator.push(
@@ -59,9 +113,9 @@ setState(() => _navIndex = i);
 @override
 Widget build(BuildContext context) {
 return Scaffold(
+bottomNavigationBar: _buildBottomNav(),
 body: Column(
 children: [
-_buildBottomNav(),
 Expanded(
 child: SingleChildScrollView(
 child: Column(
@@ -188,9 +242,19 @@ style: TextStyle(color: AppColors.darkText, fontSize: 16, fontWeight: FontWeight
 ),
 ],
 ),
-const Text(
+TextButton(
+onPressed: _openSelectedCropDiseases,
+style: TextButton.styleFrom(
+foregroundColor: AppColors.agriGreen,
+padding: EdgeInsets.zero,
+minimumSize: const Size(0, 24),
+tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+visualDensity: VisualDensity.compact,
+),
+child: const Text(
 'عرض الكل',
-style: TextStyle(color: AppColors.agriGreen, fontSize: 12, fontWeight: FontWeight.w600),
+style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+),
 ),
 ],
 ),
@@ -270,30 +334,30 @@ style: TextStyle(color: Color(0xE6D1FAE5), fontSize: 12, height: 1.5),
 ),
 const SizedBox(height: 16),
 SizedBox(
-width: double.infinity,
-height: 52,
-child: ElevatedButton.icon(
-style: ElevatedButton.styleFrom(
-backgroundColor: Colors.white,
-foregroundColor: AppColors.forest,
-elevation: 0,
-shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-),
-onPressed: _openScan,
-icon: Container(
-width: 28,
-height: 28,
-decoration: BoxDecoration(
-color: AppColors.forest,
-borderRadius: BorderRadius.circular(8),
-),
-child: const Icon(Icons.upload_file, color: Colors.white, size: 16),
-),
-label: const Text(
-'ارفع صورة وابدأ الفحص',
-style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-),
-),
+  width: double.infinity,
+  height: 52,
+  child: ElevatedButton.icon(
+    style: ElevatedButton.styleFrom(
+      backgroundColor: Colors.white,
+      foregroundColor: AppColors.forest,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    onPressed: _openScan,
+    icon: Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: AppColors.forest,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: const Icon(Icons.upload_file, color: Colors.white, size: 16),
+    ),
+    label: const Text(
+      'ارفع صورة وابدأ الفحص',
+      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+    ),
+  ),
 ),
 ],
 ),
@@ -301,57 +365,57 @@ style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
 }
 
 Widget _buildHistoryCard() {
-return GestureDetector(
-onTap: () => _onNavTap(1),
-child: Container(
-padding: const EdgeInsets.all(16),
-decoration: BoxDecoration(
-color: Colors.white,
-borderRadius: BorderRadius.circular(16),
+  return GestureDetector(
+    onTap: () => _onNavTap(1),
+    child: Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
 
-    border: Border.all(color: const Color(0xFFD1FAE5)),
-),
-  child: Row(
-  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-  children: [
-  Row(
-  children: [
-  Container(
-  width: 44,
-  height: 44,
-  decoration: BoxDecoration(
-  color: AppColors.mintBg,
-  borderRadius: BorderRadius.circular(16),
-  ),
-  child: const Icon(Icons.history, color: AppColors.agriGreen, size: 20),
-  ),
-  const SizedBox(width: 14),
-  const Column(
-  crossAxisAlignment: CrossAxisAlignment.start,
-  children: [
-  Row(
-  children: [
-  Text('سجل الفحوص',
-  style: TextStyle(color: AppColors.darkText, fontSize: 12, fontWeight: FontWeight.w700)),
-  SizedBox(width: 8),
-  Text('12 فحص',
-  style: TextStyle(color: AppColors.agriGreen, fontSize: 10, fontWeight: FontWeight.w700)),
-  ],
-  ),
-  SizedBox(height: 2),
-  Text('التقارير السابقة والنتائج',
-  style: TextStyle(color: AppColors.subText, fontSize: 10)),
-  ],
-  ),
-  ],
-  ),
-  const Text(
-  'عرض السجل ‹',
-  style: TextStyle(color: AppColors.agriGreen, fontSize: 11, fontWeight: FontWeight.w600),
-  ),
-  ],
-  ),
-  ),
+        border: Border.all(color: const Color(0xFFD1FAE5)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: AppColors.mintBg,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(Icons.history, color: AppColors.agriGreen, size: 20),
+              ),
+              const SizedBox(width: 14),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text('سجل الفحوص',
+                          style: TextStyle(color: AppColors.darkText, fontSize: 12, fontWeight: FontWeight.w700)),
+                      SizedBox(width: 8),
+                      Text('12 فحص',
+                          style: TextStyle(color: AppColors.agriGreen, fontSize: 10, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                  SizedBox(height: 2),
+                  Text('التقارير السابقة والنتائج',
+                      style: TextStyle(color: AppColors.subText, fontSize: 10)),
+                ],
+              ),
+            ],
+          ),
+          const Text(
+            'عرض السجل ‹',
+            style: TextStyle(color: AppColors.agriGreen, fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
