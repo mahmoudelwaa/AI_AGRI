@@ -4,6 +4,8 @@ import 'scan_screen.dart';
 import 'history_screen.dart';
 import 'profile_screen.dart';
 import 'guidelines_screen.dart';
+import 'package:dio/dio.dart';
+import 'crop_diseases_screen.dart';
 class AppColors {
 static const forest = Color(0xFF064E36);
 static const forestDark = Color(0xFF043826);
@@ -25,6 +27,38 @@ State<HomeScreen> createState() => _HomeScreenState();
 class _HomeScreenState extends State<HomeScreen> {
 int _selected = 0;
 int _navIndex = 0;
+@override
+void initState() {
+  super.initState();
+  _loadCrops();
+}
+
+Future<void> _loadCrops() async {
+  try {
+    final res = await Dio().get('http://localhost:5053/api/Crops');
+    final images = {
+      'wheat': 'assets/wheat.jpeg',
+      'rice': 'assets/rice.jpg',
+      'tomato': 'assets/tomato.jpeg',
+    };
+    final list = <Map<String, String>>[];
+    for (final c in res.data) {
+      final en = c['nameEn'].toString();
+      final img = images[en.toLowerCase()];
+      if (img == null) continue;
+      list.add({'id': c['id'].toString(), 'ar': c['nameAr'].toString(), 'en': en, 'img': img});
+    }
+    if (list.isNotEmpty && mounted) {
+      setState(() {
+        _crops.clear();
+        _crops.addAll(list);
+        _selected = 0;
+      });
+    }
+  } catch (e) {
+    debugPrint('crops error: $e');
+  }
+}
 
 final List<Map<String, String>> _crops = [
 {'ar': 'القمح', 'en': 'Wheat', 'img': 'assets/wheat.jpeg'},
@@ -59,9 +93,9 @@ setState(() => _navIndex = i);
 @override
 Widget build(BuildContext context) {
 return Scaffold(
+  bottomNavigationBar: _buildBottomNav(),
 body: Column(
 children: [
-_buildBottomNav(),
 Expanded(
 child: SingleChildScrollView(
 child: Column(
@@ -203,7 +237,18 @@ return Expanded(
 child: Padding(
 padding: const EdgeInsets.symmetric(horizontal: 4),
 child: GestureDetector(
-onTap: () => setState(() => _selected = i),
+  onTap: () {
+    setState(() => _selected = i);
+    final id = int.tryParse(crop['id'] ?? '');
+    if (id != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CropDiseasesScreen(cropId: id, cropName: crop['ar']!),
+        ),
+      );
+    }
+  },
 child: Container(
 padding: const EdgeInsets.all(8),
 decoration: BoxDecoration(

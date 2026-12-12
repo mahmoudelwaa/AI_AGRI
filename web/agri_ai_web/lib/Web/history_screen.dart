@@ -232,14 +232,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final isHealthy = e['crop'] == 'tomato' && e['acc'] == '95%';
     final accColor = isHealthy ? _agri : const Color(0xFFDC2626);
     return GestureDetector(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => const InspectionDetailsScreen(),
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => InspectionDetailsScreen(
+              cropName: e['cropAr']!,
+              cropImage: e['img']!,
+              diseaseName: e['title']!,
+              diseaseEnglish: e['sub']!,
+              confidence: int.parse(e['acc']!.replaceAll('%', '')),
+              severity: e['status']!,
+              inspectionDate: e['time']!,
+              location: e['place']!,
             ),
-          );
-        },
+          ),
+        );
+      },
         child: Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
