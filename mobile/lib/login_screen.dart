@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'home_screen.dart';
 import 'signup_screen.dart';
 import 'user_store.dart';
-
+import 'package:dio/dio.dart';
+import 'api_service.dart';
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 const Color _green = Color(0xFF064E36);
 const Color _agri = Color(0xFF087B55);
 const Color _mint = Color(0xFFEAF6F0);
@@ -20,6 +23,29 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscure = true;
   bool _remember = true;
   bool _loading = false;
+  @override
+  void initState() {
+    super.initState();
+    _autoLogin();
+  }
+
+  Future<void> _autoLogin() async {
+    try {
+      final u = await UserStore.currentUser();
+      debugPrint('AUTOLOGIN user=$u');
+      if (u == null || !mounted) return;
+      if (u['remember'] != true) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const HomeScreen()),
+        );
+      });
+    } catch (e) {
+      debugPrint('AUTOLOGIN ERROR: $e');
+    }
+  }
 
   @override
   void dispose() {
@@ -30,12 +56,32 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _login() async {
     setState(() => _loading = true);
-    final user = await UserStore.login(_email.text.trim(), _password.text);
+    String? error;
+    try {
+      final res = await ApiService.login(_email.text.trim(), _password.text);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+
+        'current_user',
+        jsonEncode({
+          'name': (res['fullName'] ?? '').toString(),
+          'email': (res['email'] ?? _email.text.trim()).toString(),
+          'phone': '',
+          'token': (res['accessToken'] ?? '').toString(),
+          'remember': _remember,
+        }),
+      );
+      debugPrint('LOGIN SAVED: ' + prefs.getString('current_user').toString());
+    } on DioException catch (e) {
+      error = e.response?.statusCode == 401
+          ? 'البريد أو كلمة المرور غير صحيحة'
+          : 'مش قادر أوصل للسيرفر';
+    }
     if (!mounted) return;
     setState(() => _loading = false);
-    if (user == null) {
+    if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('البريد أو كلمة المرور غير صحيحة، أو الحساب غير مسجل')),
+        SnackBar(content: Text(error)),
       );
       return;
     }
@@ -43,6 +89,7 @@ class _LoginScreenState extends State<LoginScreen> {
       context,
       MaterialPageRoute(builder: (_) => const HomeScreen()),
     );
+
   }
 
   @override

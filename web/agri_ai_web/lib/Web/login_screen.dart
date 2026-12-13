@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'home_screen.dart';
 import 'signup_screen.dart';
 import 'user_store.dart';
-
+import 'dart:convert';
+import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 const Color _green = Color(0xFF064E36);
 const Color _agri = Color(0xFF087B55);
 const Color _mint = Color(0xFFEAF6F0);
@@ -27,16 +29,34 @@ class _LoginScreenState extends State<LoginScreen> {
     _password.dispose();
     super.dispose();
   }
-
   Future<void> _login() async {
     setState(() => _loading = true);
-    final user = await UserStore.login(_email.text.trim(), _password.text);
+    String? error;
+    try {
+      final res = await Dio().post(
+        'http://localhost:5053/api/auth/login',
+        data: {'email': _email.text.trim(), 'password': _password.text},
+      );
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'current_user',
+        jsonEncode({
+          'name': (res.data['fullName'] ?? '').toString(),
+          'email': (res.data['email'] ?? _email.text.trim()).toString(),
+          'phone': '',
+          'token': (res.data['accessToken'] ?? '').toString(),
+          'remember': _remember,
+        }),
+      );
+    } on DioException catch (e) {
+      error = e.response?.statusCode == 401
+          ? 'البريد أو كلمة المرور غير صحيحة'
+          : 'مش قادر أوصل للسيرفر';
+    }
     if (!mounted) return;
     setState(() => _loading = false);
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('البريد أو كلمة المرور غير صحيحة، أو الحساب غير مسجل')),
-      );
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
       return;
     }
     Navigator.pushReplacement(
@@ -44,7 +64,6 @@ class _LoginScreenState extends State<LoginScreen> {
       MaterialPageRoute(builder: (_) => const HomeScreen()),
     );
   }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(

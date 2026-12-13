@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'api_service.dart';
 
 class UserStore {
   static const _key = 'users_list';
@@ -23,11 +25,28 @@ class UserStore {
     required String phone,
     required String password,
   }) async {
-    final users = await _all();
-    if (users.any((u) => u['email'] == email)) return false;
-    users.add({'name': name, 'email': email, 'phone': phone, 'password': password});
-    await _saveAll(users);
-    return true;
+    try {
+      final res = await ApiService.register(
+        fullName: name,
+        email: email,
+        password: password,
+        phone: phone,
+      );
+      final users = await _all();
+      users.removeWhere((u) => u['email'] == email);
+      users.add({
+        'name': (res['fullName'] ?? name).toString(),
+        'email': (res['email'] ?? email).toString(),
+        'phone': phone,
+        'password': password,
+        'token': (res['accessToken'] ?? '').toString(),
+      });
+      await _saveAll(users);
+      return true;
+    } catch (e) {
+      debugPrint('REGISTER ERROR: $e');
+      return false;
+    }
   }
 
   static Future<Map<String, dynamic>?> login(String email, String password) async {
@@ -53,6 +72,7 @@ class UserStore {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_currentKey);
   }
+
   static Future<void> updateCurrent({
     required String name,
     required String email,
